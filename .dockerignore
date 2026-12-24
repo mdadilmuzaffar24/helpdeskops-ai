@@ -1,0 +1,38 @@
+# Git & metadata
+.git
+.gitignore
+.gitattributes
+
+# Environment & secrets (never bake into images)
+.env
+.env.*
+!.env.example
+
+# Documentation & tests
+README.md
+docs/
+tests/
+
+# Python artifacts
+**/__pycache__
+**/*.py[cod]
+**/.venv
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+
+# Node artifacts
+**/node_modules
+frontend/dist
+**/*.tsbuildinfo
+
+# Local data & logs
+data/
+logs/
+*.log
+
+# OS & editor files
+.vscode
+.idea
+.DS_Store
+Thumbs.db
