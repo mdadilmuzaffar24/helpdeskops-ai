@@ -4,12 +4,16 @@ FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
-    PIP_DISABLE_PIP_VERSION_CHECK=1
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    FASTEMBED_CACHE_PATH=/app/.cache/fastembed
 
 WORKDIR /app
 
-# Create non-root runtime user
-RUN groupadd --system appgroup && useradd --system --gid appgroup --create-home appuser
+# Create non-root runtime user and persistent FastEmbed cache directory
+RUN groupadd --system appgroup \
+    && useradd --system --gid appgroup --create-home appuser \
+    && mkdir -p /app/.cache/fastembed /app/data/policies \
+    && chown -R appuser:appgroup /app/.cache /app/data
 
 # Install pinned Python dependencies first for better layer caching
 COPY requirements.txt ./

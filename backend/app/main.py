@@ -10,13 +10,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.router import api_router
 from app.core.config import get_settings
 from app.core.logging import configure_logging
+from app.services.knowledge_service import get_knowledge_service
 
 logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    """Emit lifecycle logs on startup and shutdown."""
+    """Emit lifecycle logs on startup and clean up external clients on shutdown."""
     settings = get_settings()
     logger.info(
         "Starting %s v%s (%s, env=%s)",
@@ -26,6 +27,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         settings.environment,
     )
     yield
+    await get_knowledge_service().close()
     logger.info("Shutting down %s", settings.app_name)
 
 
@@ -37,7 +39,7 @@ def create_app() -> FastAPI:
     application = FastAPI(
         title=settings.app_name,
         version=settings.app_version,
-        description="Intelligent Enterprise HR & IT Service Desk Platform — Phase 1 Foundation API",
+        description="Intelligent Enterprise HR & IT Service Desk Platform — Phase 2 RAG & Policy Knowledge Engine API",
         lifespan=lifespan,
     )
 
@@ -61,6 +63,10 @@ def create_app() -> FastAPI:
                 "liveness": "/health/live",
                 "readiness": "/health/ready",
                 "info": "/api/v1/info",
+                "knowledge_stats": "/api/v1/knowledge/stats",
+                "knowledge_documents": "/api/v1/knowledge/documents",
+                "knowledge_search": "/api/v1/knowledge/search",
+                "knowledge_ask": "/api/v1/knowledge/ask",
                 "docs": "/docs",
             },
         }

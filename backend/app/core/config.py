@@ -40,12 +40,28 @@ class Settings(BaseSettings):
     # Qdrant configuration
     qdrant_url: str = Field(default="http://qdrant:6333")
     qdrant_api_key: SecretStr | None = Field(default=None)
+    qdrant_collection_name: str = Field(default="helpdeskops_policies")
+    qdrant_timeout_seconds: float = Field(default=10.0, gt=0.5, le=60.0)
 
-    # Future phase placeholders (Phase 2–4; unused in Phase 1)
-    groq_api_key: SecretStr | None = Field(default=None)
-    groq_llm_model: str = Field(default="llama-3.3-70b-versatile")
-    groq_whisper_model: str = Field(default="whisper-large-v3-turbo")
+    # RAG & embedding configuration (Phase 2)
     embedding_model: str = Field(default="BAAI/bge-small-en-v1.5")
+    fastembed_cache_path: str = Field(default="/app/.cache/fastembed")
+    rag_policies_dir: str = Field(default="/app/data/policies")
+    rag_chunk_size: int = Field(default=900, ge=100, le=4000)
+    rag_chunk_overlap: int = Field(default=150, ge=0, le=1000)
+    rag_top_k: int = Field(default=5, ge=1, le=20)
+    rag_min_relevance_score: float = Field(default=0.62, ge=0.0, le=1.0)
+
+    # Groq LLM & Whisper STT configuration
+    groq_api_key: SecretStr | None = Field(default=None)
+    groq_llm_model: str = Field(default="openai/gpt-oss-120b")
+    groq_whisper_model: str = Field(default="whisper-large-v3-turbo")
+    groq_timeout_seconds: float = Field(default=15.0, gt=1.0, le=120.0)
+    groq_max_tokens: int = Field(default=450, ge=64, le=2048)
+    groq_temperature: float = Field(default=0.1, ge=0.0, le=1.0)
+    groq_max_retries: int = Field(default=2, ge=0, le=5)
+
+    # Future phase placeholder (Phase 3)
     mcp_server_name: str = Field(default="helpdeskops-mcp")
 
     @property

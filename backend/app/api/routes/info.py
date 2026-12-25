@@ -16,9 +16,8 @@ async def platform_info(settings: Settings = Depends(get_settings)) -> PlatformI
         version=settings.app_version,
         phase=settings.app_phase,
         environment=settings.environment,
-        active_services=["frontend", "backend", "postgres", "qdrant"],
+        active_services=["frontend", "backend", "postgres", "qdrant", "rag_knowledge_engine"],
         planned_modules=[
-            "RAG & Policy Knowledge Engine (Phase 2)",
             "LangGraph Agentic Orchestration & Guardrails (Phase 3)",
             "MCP Integrations & Employee Workflows (Phase 3)",
             "Voice Interface via Groq Whisper STT (Phase 4)",

@@ -4,3 +4,7 @@ pydantic==2.11.4
 pydantic-settings==2.9.1
 psycopg[binary]==3.2.6
 httpx==0.28.1
+qdrant-client==1.13.3
+fastembed==0.6.1
+groq==0.22.0
+pyyaml==6.0.2

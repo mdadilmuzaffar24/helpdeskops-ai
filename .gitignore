@@ -71,11 +71,20 @@ pnpm-debug.log*
 
 # ==============================================================================
 # Runtime Data & Local Volumes
+# Allow fictional demo policies under data/policies/ to be tracked in Git.
 # ==============================================================================
 data/*
 !data/.gitkeep
+!data/policies/
+!data/policies/**
+!data/policies/*/.gitkeep
+data/policies/**/*.local
+data/policies/**/*.tmp
+data/policies/**/.DS_Store
 postgres_data/
 qdrant_data/
+fastembed_cache/
+.cache/
 *.sqlite
 *.sqlite3
 *.db

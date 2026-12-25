@@ -61,11 +61,26 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
       QDRANT_URL: http://qdrant:6333
       QDRANT_API_KEY: ${QDRANT_API_KEY:-}
-      GROQ_API_KEY: ${GROQ_API_KEY:-}
-      GROQ_LLM_MODEL: ${GROQ_LLM_MODEL:-llama-3.3-70b-versatile}
-      GROQ_WHISPER_MODEL: ${GROQ_WHISPER_MODEL:-whisper-large-v3-turbo}
+      QDRANT_COLLECTION_NAME: ${QDRANT_COLLECTION_NAME:-helpdeskops_policies}
+      QDRANT_TIMEOUT_SECONDS: ${QDRANT_TIMEOUT_SECONDS:-10.0}
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-BAAI/bge-small-en-v1.5}
+      FASTEMBED_CACHE_PATH: ${FASTEMBED_CACHE_PATH:-/app/.cache/fastembed}
+      RAG_POLICIES_DIR: ${RAG_POLICIES_DIR:-/app/data/policies}
+      RAG_CHUNK_SIZE: ${RAG_CHUNK_SIZE:-900}
+      RAG_CHUNK_OVERLAP: ${RAG_CHUNK_OVERLAP:-150}
+      RAG_TOP_K: ${RAG_TOP_K:-5}
+      RAG_MIN_RELEVANCE_SCORE: ${RAG_MIN_RELEVANCE_SCORE:-0.62}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_LLM_MODEL: ${GROQ_LLM_MODEL:-openai/gpt-oss-120b}
+      GROQ_WHISPER_MODEL: ${GROQ_WHISPER_MODEL:-whisper-large-v3-turbo}
+      GROQ_TIMEOUT_SECONDS: ${GROQ_TIMEOUT_SECONDS:-15.0}
+      GROQ_MAX_TOKENS: ${GROQ_MAX_TOKENS:-450}
+      GROQ_TEMPERATURE: ${GROQ_TEMPERATURE:-0.1}
+      GROQ_MAX_RETRIES: ${GROQ_MAX_RETRIES:-2}
       MCP_SERVER_NAME: ${MCP_SERVER_NAME:-helpdeskops-mcp}
+    volumes:
+      - ./data/policies:/app/data/policies:ro
+      - fastembed_cache:/app/.cache/fastembed
     ports:
       - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
     depends_on:
@@ -120,3 +135,5 @@ volumes:
     name: helpdeskops_postgres_data
   qdrant_data:
     name: helpdeskops_qdrant_data
+  fastembed_cache:
+    name: helpdeskops_fastembed_cache
