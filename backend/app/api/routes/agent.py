@@ -1,6 +1,6 @@
 """FastAPI routes for the Phase 3 LangGraph service desk agent."""
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.agent.service import AgentService, get_agent_service
 from app.core.config import Settings, get_settings
@@ -10,9 +10,29 @@ from app.schemas.agent import (
     AgentRunDetailResponse,
     AgentStatsResponse,
 )
+from app.schemas.voice import AgentRunsListResponse, AgentRunSummarySchema
 from app.security.principal import get_authorized_principal
 
 router = APIRouter(prefix="/agent", tags=["agent"])
+
+
+@router.get("/runs", response_model=AgentRunsListResponse)
+async def list_agent_runs(
+    limit: int = Query(default=20, ge=1, le=50),
+    settings: Settings = Depends(get_settings),
+    service: AgentService = Depends(get_agent_service),
+) -> AgentRunsListResponse:
+    """List recent sanitized agent runs scoped to the authorized principal."""
+    principal = get_authorized_principal(settings)
+    rows = await service.audit_repo.list_runs(
+        authorized_employee_id=principal.employee_id,
+        limit=limit,
+    )
+    return AgentRunsListResponse(
+        authorized_employee_id=principal.employee_id,
+        count=len(rows),
+        runs=[AgentRunSummarySchema(**r) for r in rows],
+    )
 
 
 @router.post("/chat", response_model=AgentChatResponse)

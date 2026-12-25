@@ -68,6 +68,12 @@ class Settings(BaseSettings):
     agent_max_query_length: int = Field(default=1000, ge=100, le=4000)
     db_migrations_dir: str = Field(default="/app/database/migrations")
 
+    # Phase 4 voice STT & evaluation report configuration
+    voice_max_audio_bytes: int = Field(default=8 * 1024 * 1024, ge=1024, le=25 * 1024 * 1024)
+    voice_max_duration_seconds: int = Field(default=30, ge=5, le=120)
+    voice_timeout_seconds: float = Field(default=25.0, gt=2.0, le=120.0)
+    eval_reports_dir: str = Field(default="/app/docs")
+
     @property
     def cors_origins_list(self) -> list[str]:
         """Parse comma-separated CORS origins."""

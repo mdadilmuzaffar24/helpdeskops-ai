@@ -82,9 +82,14 @@ services:
       DEMO_EMPLOYEE_ID: ${DEMO_EMPLOYEE_ID:-E102}
       AGENT_MAX_QUERY_LENGTH: ${AGENT_MAX_QUERY_LENGTH:-1000}
       DB_MIGRATIONS_DIR: ${DB_MIGRATIONS_DIR:-/app/database/migrations}
+      VOICE_MAX_AUDIO_BYTES: ${VOICE_MAX_AUDIO_BYTES:-8388608}
+      VOICE_MAX_DURATION_SECONDS: ${VOICE_MAX_DURATION_SECONDS:-30}
+      VOICE_TIMEOUT_SECONDS: ${VOICE_TIMEOUT_SECONDS:-25.0}
+      EVAL_REPORTS_DIR: ${EVAL_REPORTS_DIR:-/app/docs}
     volumes:
       - ./data/policies:/app/data/policies:ro
       - ./database/migrations:/app/database/migrations:ro
+      - ./docs:/app/docs:ro
       - fastembed_cache:/app/.cache/fastembed
     ports:
       - "127.0.0.1:${BACKEND_PORT:-8000}:8000"

@@ -136,6 +136,43 @@ class AuditRepository:
     async def get_run(self, run_id: str, authorized_employee_id: str) -> dict[str, Any] | None:
         return await asyncio.to_thread(self._get_run_sync, run_id, authorized_employee_id)
 
+    def _list_runs_sync(self, authorized_employee_id: str, limit: int = 20) -> list[dict[str, Any]]:
+        bounded = max(1, min(int(limit), 50))
+        with psycopg.connect(self._conninfo, row_factory=dict_row) as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT
+                        r.run_id::TEXT AS run_id,
+                        r.request_id,
+                        r.authorized_employee_id,
+                        r.execution_status,
+                        r.intent,
+                        r.selected_route,
+                        r.guardrail_outcome,
+                        r.generation_mode,
+                        r.processing_ms::FLOAT AS processing_ms,
+                        r.started_at,
+                        r.completed_at,
+                        COALESCE(
+                            ARRAY_AGG(t.tool_name ORDER BY t.started_at ASC)
+                            FILTER (WHERE t.tool_name IS NOT NULL),
+                            '{}'::TEXT[]
+                        ) AS tool_names
+                    FROM agent_runs r
+                    LEFT JOIN tool_executions t ON t.run_id = r.run_id
+                    WHERE r.authorized_employee_id = %s
+                    GROUP BY r.run_id
+                    ORDER BY r.started_at DESC
+                    LIMIT %s
+                    """,
+                    (authorized_employee_id, bounded),
+                )
+                return [dict(row) for row in cur.fetchall()]
+
+    async def list_runs(self, authorized_employee_id: str, limit: int = 20) -> list[dict[str, Any]]:
+        return await asyncio.to_thread(self._list_runs_sync, authorized_employee_id, limit)
+
     def _get_stats_sync(self, authorized_employee_id: str) -> dict[str, Any]:
         with psycopg.connect(self._conninfo, row_factory=dict_row) as conn:
             with conn.cursor() as cur:

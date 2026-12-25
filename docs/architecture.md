@@ -2,86 +2,71 @@
 
 ## Overview
 
-HelpDeskOps AI is a production-oriented demonstration of an enterprise HR & IT service desk platform using **fictional company policies and fictional employee data**:
+HelpDeskOps AI is a production-oriented demonstration of an enterprise HR and IT service desk platform using **fictional company policies and fictional employee records**:
 - **Phase 1 (Complete):** Docker Compose foundation, FastAPI backend, React/TypeScript/Tailwind frontend via Nginx, PostgreSQL 16, Qdrant v1.13.6, internal network isolation, localhost-only bindings, and live health probes.
 - **Phase 2 (Complete):** Source-grounded RAG & Policy Knowledge Engine (`20` fictional HR/IT policies, `96` chunks, `FastEmbed BAAI/bge-small-en-v1.5`, `384`-dim cosine search, Groq `openai/gpt-oss-120b`, extractive fallback, citation & factual-token validation).
-- **Phase 3 (Active):** Agentic AI orchestration via **LangGraph**, genuine **official Python MCP SDK** stdio server/client backed by PostgreSQL, deterministic input/output security guardrails, PII redaction, server-controlled demo principal (`E102`), ticket persistence with idempotency, and sanitized execution audit traces.
+- **Phase 3 (Complete):** LangGraph conditional `StateGraph` (`9` routes), official Python MCP SDK stdio server/client backed by PostgreSQL (`5` typed tools), server-controlled demo principal (`E102`), deterministic input/output security guardrails, PII redaction, ticket persistence with idempotency, and sanitized execution audit traces.
+- **Phase 4 (Active):** Groq Whisper STT (`whisper-large-v3-turbo`) feeding into the identical `AgentService.run()` workflow, browser Web Speech `SpeechSynthesis` TTS, and a full 8-page responsive React/TypeScript/Tailwind enterprise SaaS workspace with light/dark theme.
 
-## Container & Network Topology
+## Container & Voice Architecture
 
 ```mermaid
 flowchart LR
-    Host["Host Machine (127.0.0.1 only)"]
-    FE["frontend<br/>Nginx 1.27 Alpine<br/>127.0.0.1:3000 → :80"]
+    Browser["Browser (127.0.0.1:3000)<br/>React 19 + MediaRecorder + Web Speech TTS"]
+    FE["frontend<br/>Nginx 1.27 Alpine<br/>(10 MB multipart proxy on /api/v1/agent/voice)"]
     BE["backend<br/>FastAPI + LangGraph + FastEmbed<br/>127.0.0.1:8000 → :8000"]
     MCP["MCP Subprocess (stdio)<br/>Official Python MCP SDK<br/>(no GROQ_API_KEY passed)"]
     PG["postgres<br/>PostgreSQL 16 Alpine<br/>internal :5432"]
     QD["qdrant<br/>Qdrant v1.13.6<br/>internal :6333"]
-    GROQ["Groq Cloud API<br/>(openai/gpt-oss-120b)"]
+    GROQ["Groq Cloud API<br/>(openai/gpt-oss-120b &<br/>whisper-large-v3-turbo)"]
 
-    Host --> FE
-    Host --> BE
+    Browser <-->|"text / audio (<=30s, <=8MB) / JSON"| FE
     FE -->|"/health/ & /api/ proxy"| BE
-    BE <-->|"stdio JSON-RPC (initialize, list_tools, call_tool)"| MCP
+    BE <-->|"stdio JSON-RPC"| MCP
     MCP -->|"parameterized SQL"| PG
-    BE -->|"audit_runs / migrations / readiness"| PG
-    BE -->|"qdrant-client (query_points)"| QD
-    BE -.->|"constrained policy Q&A"| GROQ
+    BE -->|"audit / migrations / readiness"| PG
+    BE -->|"qdrant-client"| QD
+    BE -.->|"LLM + Whisper STT (in-memory)"| GROQ
 ```
 
-## Phase 3 LangGraph Conditional Routing Diagram
+## Shared Text & Voice Guardrail Flow
 
 ```mermaid
 flowchart TD
-    IN["POST /api/v1/agent/chat<br/>(Reusable AgentService — Voice STT ready in Phase 4)"]
-    NORM["1. normalize_input"]
-    IG["2. input_guardrails<br/>(injection, SQLi, secrets, authz, domain)"]
-    CLS["3. classify_intent<br/>(deterministic allowlist & arg extraction)"]
-    RAG["policy_rag<br/>(Phase 2 KnowledgeService → Qdrant)"]
-    MCP["mcp_tool_execution<br/>(stdio MCP ClientSession → PostgreSQL)"]
-    CLR["clarification"]
-    REF["refusal"]
-    UNS["unsupported_request"]
-    VAL["validate_evidence"]
-    GEN["generate_answer<br/>(deterministic for DB / RAG+Groq for policy)"]
-    OG["output_guardrails<br/>(pattern-based PII & secret redaction)"]
-    FIN["finalize_response<br/>(persist sanitized agent_runs + tool_executions)"]
-
-    IN --> NORM --> IG
-    IG -->|"allowed"| CLS
-    IG -->|"blocked"| REF --> OG
-    CLS -->|"policy_rag"| RAG --> VAL
-    CLS -->|"employee_profile / leave_balance /<br/>ticket_creation / ticket_status / ticket_list"| MCP --> VAL
-    CLS -->|"clarification"| CLR --> OG
-    CLS -->|"unsupported_request"| UNS --> OG
-    VAL --> GEN --> OG --> FIN
+    TXT["POST /api/v1/agent/chat"] --> AG["Shared AgentService.run()<br/>(LangGraph StateGraph)"]
+    AUD["POST /api/v1/agent/voice"] --> VAL["Audio Validator<br/>(MIME + magic bytes + <=8 MB)"]
+    VAL --> STT["Groq Whisper STT<br/>(whisper-large-v3-turbo, in-memory)"]
+    STT --> AG
+    AG --> NORM["normalize_input → input_guardrails"]
+    NORM -->|"blocked"| REF["refusal (security / authz / out_of_scope)"]
+    NORM -->|"allowed"| CLS["classify_intent (deterministic allowlist)"]
+    CLS --> RAG["policy_rag (Qdrant + Groq/fallback)"]
+    CLS --> MCP["mcp_tool_execution (stdio → PostgreSQL)"]
+    CLS --> CLR["clarification / unsupported_request"]
+    RAG --> OG["output_guardrails (PII/secret redaction)"]
+    MCP --> OG
+    CLR --> OG
+    REF --> OG
+    OG --> FIN["finalize_response + sanitized DB audit"]
+    FIN --> RED_T["safe_transcript redacted for UI display"]
+    RED_T --> TTS["Browser SpeechSynthesis (final redacted answer only)"]
 ```
 
-## PostgreSQL Domain & Audit Schema
+## Frontend Pages (`frontend/src/pages/`)
 
-Applied via versioned, idempotent SQL migrations (`database/migrations/002_domain_schema.sql`, `003_seed_demo_data.sql`) tracked in `schema_migrations`:
+1. **AI Assistant** *(default)* — Text + microphone recording (`MediaRecorder`), safe React rendering (no `dangerouslySetInnerHTML`), citation cards with expandable excerpts, MCP tool badges, inline execution trace viewer, Play/Pause/Stop TTS playback, external STT privacy disclosure, and New Conversation.
+2. **Overview** — Real live KPIs from `/knowledge/stats`, `/agent/stats`, `/tickets`, and `/health/ready` plus HR/IT distribution bar and route breakdown.
+3. **Knowledge Base** — Indexed policy catalog, semantic search, department filter, and document detail view (CLI-only ingestion; no public upload).
+4. **Employee Services** — Live MCP-backed `/employee/me` profile and leave balances (no hardcoded `E102` balance, no employee switcher).
+5. **Support Tickets** — Live MCP-backed `/tickets` table with status/priority filters, detail drawer, and validated ticket creation modal through `POST /api/v1/agent/chat`.
+6. **Agent Insights** — Real PostgreSQL audit history (`/api/v1/agent/runs` + `/{run_id}`) and actual MCP tool execution details.
+7. **Evaluations** — Loaded directly from captured `docs/phase*_eval*.json` snapshots (clearly marked as recorded evaluations, not live production metrics).
+8. **Settings** — Working light/dark theme toggle, TTS enable/disable, auto-play voice toggle, browser voice selector, speech rate slider (`0.75–1.5x`), and non-sensitive runtime metadata.
 
-| Table | Purpose | Key Constraints |
-| --- | --- | --- |
-| `schema_migrations` | Versioned migration tracking + SHA-256 checksum | PK `version` |
-| `employees` | Non-sensitive org fields (`E101`–`E105`) | PK `employee_id` (`^E[0-9]{3,6}$`) |
-| `leave_balances` | Allocated, used, remaining leave days (`E102` annual = `8.00`) | PK `(employee_id, leave_type)`, `CHECK (remaining = allocated - used)` |
-| `support_tickets` | Persisted HR/IT tickets (`TKT-1001+` sequence) | FK `employee_id`, unique `(employee_id, idempotency_key)` |
-| `agent_runs` | Sanitized run metadata (no raw sensitive query text) | PK `run_id`, FK `authorized_employee_id` |
-| `tool_executions` | Sanitized MCP tool call timing & outcome | PK `tool_call_id`, FK `run_id` |
+## Security & Privacy Notes
 
-## Security & Authorization Boundaries (Honest Scope)
-
-| Control | Implementation | Limitation |
-| --- | --- | --- |
-| Demo principal | Server-controlled `DEMO_EMPLOYEE_ID=E102`; untrusted prompt/body IDs refused. | **Not** enterprise SSO, identity-provider auth, or production RBAC. |
-| Dual-boundary authz | Enforced in both `input_guardrails.py` and every MCP tool inside `app/mcp/server.py`. | Uses single app DB role (`helpdeskops_app`); dedicated split DB role recommended for production. |
-| MCP isolation | Local stdio subprocess; minimal env with **only** PostgreSQL vars (no `GROQ_API_KEY`, no `QDRANT_API_KEY`); no public port. | Same OS user inside backend container. |
-| Input guardrails | Deterministic checks for prompt injection, secret extraction, SQLi, admin impersonation, unauthorized tools, cross-employee access, HR/IT domain scope. | Pattern-based; cannot catch every novel adversarial phrasing. |
-| Output guardrails & PII | Regex redaction for emails, phones, SSN-like IDs, payment cards, IBAN/bank accounts, API keys, secrets, and optional peer employee IDs. Applied to answers, excerpts, ticket descriptions before DB insert, tool summaries, and Phase 2 `/knowledge/*` endpoints. | Pattern-based defense-in-depth; not exhaustive global DLP. |
-| RAG grounding | `citation_and_token_validation` checks source IDs and extracted numeric/date/currency/policy-ID tokens against cited excerpts. | Not full semantic entailment; does not guarantee hallucination-free prose. |
-
-## Deferred to Later Phases
-
-- **Phase 4:** Groq Whisper STT (`whisper-large-v3-turbo`) voice interface reusing `AgentService`, plus full interactive service desk frontend workspace with live trace visualization.
-- **Phase 5:** End-to-end automated testing, CI/CD, split DB roles, real auth/RBAC, and deployment hardening.
+- Audio uploads are validated by **both** MIME type and binary magic-byte signature, capped at `8 MB` server-side (`10 MB` Nginx limit for multipart overhead) and `30 seconds` client-side, processed strictly **in memory**, and never saved to disk.
+- Uploaded audio is processed by the configured external **Groq Whisper** provider; users are informed in the UI to use fictional data only.
+- Raw transcripts are passed directly to `AgentService.run()` so input guardrails and authorization evaluate the exact spoken words first; PII/secrets are then redacted in `safe_transcript` before returning to the UI.
+- Browser TTS speaks **only** the final validated and redacted `answer` text.
+- Demo identity `DEMO_EMPLOYEE_ID=E102` is **not** enterprise authentication/SSO/RBAC. Pattern-based guardrails, PII redaction, and `citation_and_token_validation` are defense-in-depth, not comprehensive security guarantees.

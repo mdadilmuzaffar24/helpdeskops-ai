@@ -24,11 +24,11 @@ async def platform_info(settings: Settings = Depends(get_settings)) -> PlatformI
             "rag_knowledge_engine",
             "langgraph_agent",
             "mcp_stdio_server",
+            "voice_whisper_stt",
         ],
         planned_modules=[
             "Enterprise SSO & Full RBAC (Future)",
-            "Voice Interface via Groq Whisper STT (Phase 4)",
-            "Full Service Desk Frontend Redesign (Phase 4)",
-            "End-to-End Testing & Deployment Hardening (Phase 5)",
+            "Split Least-Privilege PostgreSQL Roles (Phase 5)",
+            "CI/CD & Production Deployment Hardening (Phase 5)",
         ],
     )

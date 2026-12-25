@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.router import api_router
+from app.api.routes.voice import get_voice_service
 from app.core.config import get_settings
 from app.core.logging import configure_logging
 from app.services.knowledge_service import get_knowledge_service
@@ -28,6 +29,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     )
     yield
     await get_knowledge_service().close()
+    await get_voice_service().close()
     logger.info("Shutting down %s", settings.app_name)
 
 

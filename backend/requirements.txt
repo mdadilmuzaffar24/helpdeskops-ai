@@ -10,3 +10,4 @@ groq==0.22.0
 pyyaml==6.0.2
 mcp==1.9.4
 langgraph==0.4.8
+python-multipart==0.0.20
