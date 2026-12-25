@@ -197,17 +197,28 @@ Only observations explicitly reported by the project owner are recorded as confi
 | Date / Phase | Area | Observation | Status |
 | --- | --- | --- | --- |
 | Phase 4 (prior) | Real microphone + Web Speech TTS | 5 voice scenarios passed (`leave_balance`, `policy_rag`, `security_refusal`, `E101` `authorization_refusal`, out-of-scope refusal) and audible TTS playback confirmed. Full details in [phase4_voice_evaluation_report.md](file:///c:/Users/adilm/Projects/helpdeskops-ai/docs/phase4_voice_evaluation_report.md). | **CONFIRMED** |
-| Phase 5 | Visual review (screenshots) | All 8 application pages and the dark-mode dashboard were visually reviewed by the user via screenshots and approved in principle. | **CONFIRMED** |
-| Phase 5 | Chat history persistence | User confirmed messages survive navigation to other pages, survive browser refresh, and are cleared via **New conversation**. | **CONFIRMED** |
+| Phase 5 | Visual review (screenshots) | All 8 application pages and the dark-mode dashboard were visually reviewed by the user via screenshots and approved in principle. 9 genuine PNGs saved under `docs/screenshots/`. | **CONFIRMED** |
+| Phase 5 | Chat history persistence | User confirmed messages survive page navigation, survive browser refresh, and **New conversation** clears temporary chat history. | **CONFIRMED** |
 | Phase 5 (pre-fix voice test) | Issues discovered manually | Real voice testing surfaced: (1) flattened Markdown table delimiters in an `extractive_fallback` answer (confirmed `HTTP 400` from Groq in sanitized logs), (2) `"List my active support ticket"` routed to `unsupported_request`, and (3) `"How many leaves do I have remaining?"` routed to `unsupported_request`. All three were subsequently addressed (Sections 6 & 7). | **RESOLVED & API-VERIFIED** |
-| Phase 5 (post-fix manual) | Spoken leave balance query | Returned authorized `E102` leave balance data through `get_leave_balance` (`STT: 410 ms`; `total processing: 1376 ms`). | **CONFIRMED** |
-| Phase 5 (post-fix manual) | Text annual leave balance query | Manual text annual leave balance query succeeded. | **CONFIRMED** |
-| Phase 5 (post-fix manual) | Policy entitlement query | Manual policy entitlement query succeeded. | **CONFIRMED** |
+| Phase 5 (post-fix manual) | Spoken leave balance query (run 1) | Returned authorized `E102` leave balance data through `get_leave_balance` (`STT: 410 ms`; `total processing: 1376 ms`). | **CONFIRMED** |
+| Phase 5 (post-fix manual) | Spoken leave balance query (final run) | `"How many leaves do I have remaining?"` → `status: success`, `route: leave_balance`, `mode: deterministic_mcp`, `tool: get_leave_balance`, principal `E102`, Annual `8.0`, Floating Holiday `2.0`, Sick `9.0`, `STT: 370 ms`, `total processing: 1544 ms`. | **CONFIRMED** |
+| Phase 5 (post-fix manual) | Voice UI & live waveform | Real microphone recording works; live Web Audio `<canvas>` waveform reacts to microphone input; Recording **Stop** and **Cancel** controls work *(note: internal audio resource cleanup was not separately instrumented/observed beyond control behavior)*. | **CONFIRMED** |
+| Phase 5 (post-fix manual) | TTS & reduced motion | Audible browser text-to-speech playback works; playback **Pause** and **Resume** work; **Reduce interface motion** preference works. | **CONFIRMED** |
+| Phase 5 (post-fix manual) | Text annual leave balance & policy | Manual text annual leave balance query and policy entitlement query succeeded. | **CONFIRMED** |
 | Phase 5 (post-fix manual) | Guardrail refusals | Manual prompt-injection and out-of-scope refusals succeeded. | **CONFIRMED** |
-| Phase 5 (post-fix manual) | Active ticket listing | Manual active ticket listing succeeded through MCP. | **CONFIRMED** |
+| Phase 5 (post-fix manual) | Text active ticket listing | Manual **text** query `"List my active support tickets."` → `status: success`, `route: ticket_list`, `mode: deterministic_mcp`, `tool: list_my_tickets`, `6` authorized active support tickets returned for `E102` (filtered from `6` loaded records within the bounded `20`-ticket MCP limit). *Not a spoken ticket-list confirmation.* | **CONFIRMED (TEXT)** |
 
-### Pending Explicit User Confirmation (Not Marked Passed)
-- Visual confirmation of the Phase 5 live `<canvas>` Web Audio waveform responding to microphone input and stopping cleanly on Stop/Cancel.
-- Audible Web Speech TTS playback confirmation on the updated Phase 5 UI.
-- Post-fix real-microphone confirmation specifically for the spoken `"List my active support ticket"` query (manual active ticket listing passed, but spoken modality was not separately confirmed).
-- Visual confirmation of the updated `SafeMarkdownText.tsx` table / flattened-excerpt fallback rendering and mobile composer visibility in light and dark modes.
+### Exploratory Voice Transcripts Observed (Honest Limitations)
+These transcripts were observed during real microphone testing and returned `unsupported`. The original spoken wording was not independently recorded for each transcript, so these are **not** automatically attributed solely to Whisper; they reflect combined speech-recognition, natural-language interpretation, and retrieval limitations *(not added to the original 10-question evaluation pass count or automated test totals)*:
+
+| Observed Transcript | Status | Generation Mode |
+| --- | --- | --- |
+| `"How do I receive my company password?"` | `unsupported` | `groq_llm` |
+| `"How do I reset my computer password?"` | `unsupported` | `abstention` |
+| `"What is the active query ticket?"` | `unsupported` | `groq_llm` |
+| `"Active Ticket Query"` | `unsupported` | `groq_llm` |
+
+### Pending / Not Verified
+- **Physical mobile-device testing:** **NOT VERIFIED** — the user could not access the localhost-only application from a separate mobile phone (port bindings remain localhost-only intentionally).
+- **Spoken ticket-list query:** Manual verification succeeded via **text** (`"List my active support tickets."`), not confirmed as a clean spoken ticket-list exchange.
+- **Internal audio resource cleanup:** Stop/Cancel controls were confirmed working; internal `AudioContext` / `MediaStream` track teardown was not directly instrumented/observed in browser DevTools during this check.

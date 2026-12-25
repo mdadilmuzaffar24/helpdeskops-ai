@@ -88,6 +88,14 @@ fastembed_cache/
 *.sqlite
 *.sqlite3
 *.db
+*.dump
+*.bak
+*.webm
+*.wav
+*.mp3
+*.m4a
+*.ogg
+*.flac
 
 # ==============================================================================
 # Logs, IDEs & OS
