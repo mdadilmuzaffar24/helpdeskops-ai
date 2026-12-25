@@ -32,6 +32,7 @@ export function useVoiceRecorder(onComplete: (audio: RecordedAudio) => void) {
   const [state, setState] = useState<RecorderState>("idle");
   const [elapsedSec, setElapsedSec] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [activeStream, setActiveStream] = useState<MediaStream | null>(null);
 
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -57,6 +58,7 @@ export function useVoiceRecorder(onComplete: (audio: RecordedAudio) => void) {
       streamRef.current.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
     }
+    setActiveStream(null);
     recorderRef.current = null;
     chunksRef.current = [];
   }, []);
@@ -107,6 +109,7 @@ export function useVoiceRecorder(onComplete: (audio: RecordedAudio) => void) {
     }
 
     streamRef.current = stream;
+    setActiveStream(stream);
     const chosen = chooseMimeType();
     let recorder: MediaRecorder;
     try {
@@ -179,6 +182,7 @@ export function useVoiceRecorder(onComplete: (audio: RecordedAudio) => void) {
     state,
     elapsedSec,
     maxSeconds: MAX_RECORDING_SECONDS,
+    activeStream,
     error,
     clearError: () => {
       setError(null);

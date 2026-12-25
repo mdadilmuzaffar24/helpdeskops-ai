@@ -2,14 +2,15 @@
 
 Voice-enabled, production-oriented demonstration of an enterprise HR and IT service desk platform combining **semantic RAG (Qdrant + FastEmbed)**, **LangGraph agentic orchestration**, **official Python MCP SDK tooling over PostgreSQL**, **Groq Whisper speech-to-text**, **browser Web Speech TTS**, **deterministic security guardrails**, **PII redaction**, and a **responsive 8-page React/TypeScript/Tailwind SaaS workspace** — using strictly **fictional policies and fictional employee records**.
 
-> **Current Status:** **Phase 4 — Voice AI Integration & Enterprise Frontend** complete.  
-> *(Demonstration milestone, not enterprise-certified: uses a fixed server-controlled demo principal `E102`, not SSO/RBAC; final release hardening and public deployment remain deferred.)*
+> **Current Status:** **Phase 5 — Premium Product Experience, UI/UX & Motion Design** implemented (pending final user review/commit).
+>
+> *(Frontend refinement over Phase 4, plus targeted backend deterministic intent-routing and bounded ticket-list formatting corrections. Demonstration milestone, not enterprise-certified: uses a fixed server-controlled demo principal `E102`, not SSO/RBAC; final release hardening and public deployment remain deferred.)*
 
 ---
 
 ## Architecture Overview
 
-- **Frontend (`http://127.0.0.1:3000`):** React 19, TypeScript, Vite 6, Tailwind CSS v4 (light/dark theme), `MediaRecorder` voice capture (`<= 30s`), Web Speech `SpeechSynthesis` playback, served via Nginx reverse proxy (`10 MB` multipart limit on `/api/v1/agent/voice`).
+- **Frontend (`http://127.0.0.1:3000`):** React 19, TypeScript, Vite 6, Tailwind CSS v4 (cohesive light/dark design tokens, reduced-motion toggle), Motion for React (`motion`), Recharts (`recharts`) real-aggregate dashboards, `MediaRecorder` voice capture (`<= 30s`) with live Web Audio API `<canvas>` waveform, Web Speech `SpeechSynthesis` playback, served via Nginx reverse proxy (`10 MB` multipart limit on `/api/v1/agent/voice`). See [docs/design_system.md](docs/design_system.md) and [docs/phase5_ui_verification_report.md](docs/phase5_ui_verification_report.md).
 - **Backend (`http://127.0.0.1:8000`):** Python 3.12, FastAPI, Pydantic Settings, LangGraph `StateGraph` (`9` conditional routes), official Python MCP SDK (`mcp==1.9.4`) over stdio, `FastEmbed BAAI/bge-small-en-v1.5` (`384`-dim), Groq `openai/gpt-oss-120b` + `whisper-large-v3-turbo`.
 - **Data Services (internal Docker network only):** PostgreSQL 16 (versioned migrations, employees, leave balances, tickets, sanitized audit logs) and Qdrant v1.13.6 (`20` fictional HR/IT policies, `96` chunks).
 
@@ -112,7 +113,7 @@ Automated voice tests in [tests/backend/test_voice.py](tests/backend/test_voice.
 - **Untested voice edge cases:** Spoken ticket creation with embedded PII and live Whisper provider outage fallback during mic capture have not been manually re-tested (verified via typed eval `A06` and mocked tests).
 - **Demo principal only:** `DEMO_EMPLOYEE_ID=E102` is a fixed server-controlled identity — not enterprise SSO/RBAC.
 - **Single PostgreSQL role:** MCP tools and migrations currently share `helpdeskops_app`.
-- **Single-turn assistant:** No multi-turn conversational memory is implemented.
+- **Single-turn assistant + temporary tab-scoped history:** Chat messages are held in app-level React state and persisted in browser `sessionStorage` (`helpdeskops_demo_chat_v1`) with conservative client-side pattern redaction (not exhaustive DLP) and cleared via **New conversation**. No chat history is sent to the backend — every request remains single-turn. Do not enable client-side storage for real employee data without a privacy and authentication review.
 - **Pattern-based guardrails & PII redaction:** Defense-in-depth regex checks are not exhaustive DLP.
 - **Grounding scope:** `citation_and_token_validation` checks source IDs and extracted numeric/date/currency/policy-ID tokens — not full semantic entailment.
 - **Browser TTS:** Voice availability and autoplay depend on OS/browser policies; a manual **Play Answer** button is always provided.

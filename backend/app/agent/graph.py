@@ -74,16 +74,62 @@ def _format_ticket_status(ticket: dict[str, Any]) -> str:
     )
 
 
-def _format_ticket_list(employee_id: str, tickets: list[dict[str, Any]]) -> str:
-    if not tickets:
-        return f"You currently have no support tickets on file for {employee_id}."
-    lines = [f"Showing {len(tickets)} support ticket(s) for {employee_id}:"]
-    for t in tickets:
+def _format_ticket_list(
+    employee_id: str,
+    tickets: list[dict[str, Any]],
+    intent: str = "ticket_list",
+) -> tuple[str, list[dict[str, Any]]]:
+    """Format bounded ticket list from list_my_tickets MCP tool.
+
+    NOTE: list_my_tickets does not expose a server-side status filter; when a user asks
+    for active/open/in-progress tickets we filter strictly over the bounded returned list
+    (max 20) and label that limitation honestly.
+    """
+    loaded_count = len(tickets)
+    filter_note = ""
+    filtered = tickets
+
+    if intent == "ticket_list_active":
+        filtered = [t for t in tickets if t.get("status") in ("open", "in_progress")]
+        filter_note = (
+            f"active (open or in progress) — filtered from {loaded_count} loaded ticket(s) "
+            "(bounded MCP limit: 20)"
+        )
+    elif intent == "ticket_list_open":
+        filtered = [t for t in tickets if t.get("status") == "open"]
+        filter_note = f"open — filtered from {loaded_count} loaded ticket(s) (bounded MCP limit: 20)"
+    elif intent == "ticket_list_in_progress":
+        filtered = [t for t in tickets if t.get("status") == "in_progress"]
+        filter_note = (
+            f"in-progress — filtered from {loaded_count} loaded ticket(s) (bounded MCP limit: 20)"
+        )
+    elif intent == "ticket_list_pending":
+        filter_note = (
+            "note: status filtering for 'pending' is not supported by the MCP tool; "
+            f"showing {loaded_count} loaded ticket(s) (bounded MCP limit: 20)"
+        )
+
+    if not filtered:
+        if filter_note:
+            return (
+                f"No matching tickets found for {employee_id} ({filter_note}).",
+                filtered,
+            )
+        return f"You currently have no support tickets on file for {employee_id}.", filtered
+
+    if filter_note:
+        header = f"Showing {len(filtered)} support ticket(s) for {employee_id} ({filter_note}):"
+    else:
+        bound_suffix = " (bounded MCP limit: 20)" if loaded_count >= 20 else ""
+        header = f"Showing {len(filtered)} loaded support ticket(s) for {employee_id}{bound_suffix}:"
+
+    lines = [header]
+    for t in filtered:
         lines.append(
             f"- {t.get('ticket_id')} [{t.get('priority')} | {t.get('status')}] "
             f"{t.get('category')}: {t.get('subject')}"
         )
-    return "\n".join(lines)
+    return "\n".join(lines), filtered
 
 
 def build_agent_graph(
@@ -355,9 +401,19 @@ def build_agent_graph(
                     answer = _format_ticket_status(ticket)
                     summary = {"tool_name": "get_ticket_status", "ok": True, "ticket": ticket}
                 else:
-                    tickets = result.get("tickets") or []
-                    answer = _format_ticket_list(emp_id, tickets)
-                    summary = {"tool_name": "list_my_tickets", "ok": True, "count": len(tickets), "tickets": tickets}
+                    raw_tickets = result.get("tickets") or []
+                    intent_label = str(state.get("intent") or "ticket_list")
+                    answer, shown_tickets = _format_ticket_list(
+                        emp_id, raw_tickets, intent=intent_label
+                    )
+                    summary = {
+                        "tool_name": "list_my_tickets",
+                        "ok": True,
+                        "loaded_count": len(raw_tickets),
+                        "count": len(shown_tickets),
+                        "filter_intent": intent_label,
+                        "tickets": shown_tickets,
+                    }
                 updates = {
                     "answer": answer,
                     "status": "success",

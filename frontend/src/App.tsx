@@ -1,11 +1,14 @@
-import { useEffect, useState } from "react";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { useEffect, useRef, useState } from "react";
 
 import { AppShell } from "./components/AppShell";
 import { ErrorBoundary } from "./components/ErrorBoundary";
+import { useAssistantChat } from "./hooks/useAssistantChat";
 import { api } from "./lib/api";
+import { PAGE_TRANSITION } from "./lib/motion";
 import {
   type AppPreferences,
-  applyTheme,
+  applyThemeAndMotion,
   loadPreferences,
   savePreferences,
 } from "./lib/preferences";
@@ -26,8 +29,19 @@ export default function App() {
   const [demoPrincipal, setDemoPrincipal] = useState<string>("E102");
   const [ticketRefreshToken, setTicketRefreshToken] = useState(0);
 
+  // AssistantPage registers its live TTS auto-play handler only while mounted,
+  // so navigating away or restoring history never triggers unexpected playback.
+  const voiceAutoPlayRef = useRef<((messageId: string, safeAnswer: string) => void) | null>(null);
+
+  const chat = useAssistantChat({
+    onTicketCreated: () => setTicketRefreshToken((n) => n + 1),
+    onVoiceAssistantReply: (messageId, safeAnswer) => {
+      voiceAutoPlayRef.current?.(messageId, safeAnswer);
+    },
+  });
+
   useEffect(() => {
-    applyTheme(preferences.theme);
+    applyThemeAndMotion(preferences);
     savePreferences(preferences);
   }, [preferences]);
 
@@ -44,7 +58,7 @@ export default function App() {
         const me = await api.getEmployeeMe();
         if (active) setDemoPrincipal(me.authorized_employee_id);
       } catch {
-        // keep default display badge label until loaded
+        // keep default display badge until loaded
       }
     };
     void check();
@@ -53,41 +67,62 @@ export default function App() {
     };
   }, []);
 
-  const updatePreferences = (next: AppPreferences) => {
-    setPreferences(next);
-  };
+  const updatePreferences = (next: AppPreferences) => setPreferences(next);
 
   return (
-    <ErrorBoundary>
-      <AppShell
-        activePage={activePage}
-        onNavigate={setActivePage}
-        theme={preferences.theme}
-        onToggleTheme={() =>
-          updatePreferences({
-            ...preferences,
-            theme: preferences.theme === "light" ? "dark" : "light",
-          })
-        }
-        systemHealthy={systemHealthy}
-        demoPrincipal={demoPrincipal}
-      >
-        {activePage === "overview" && <OverviewPage onNavigate={setActivePage} />}
-        {activePage === "assistant" && (
-          <AssistantPage
-            preferences={preferences}
-            onTicketCreated={() => setTicketRefreshToken((n) => n + 1)}
-          />
-        )}
-        {activePage === "knowledge" && <KnowledgeBasePage />}
-        {activePage === "employee" && <EmployeeServicesPage />}
-        {activePage === "tickets" && <SupportTicketsPage refreshToken={ticketRefreshToken} />}
-        {activePage === "insights" && <AgentInsightsPage />}
-        {activePage === "evaluations" && <EvaluationsPage />}
-        {activePage === "settings" && (
-          <SettingsPage preferences={preferences} onUpdate={updatePreferences} />
-        )}
-      </AppShell>
-    </ErrorBoundary>
+    <MotionConfig reducedMotion={preferences.reducedMotion ? "always" : "user"}>
+      <ErrorBoundary>
+        <AppShell
+          activePage={activePage}
+          onNavigate={setActivePage}
+          theme={preferences.theme}
+          onToggleTheme={() =>
+            updatePreferences({
+              ...preferences,
+              theme: preferences.theme === "light" ? "dark" : "light",
+            })
+          }
+          collapsed={preferences.sidebarCollapsed}
+          onToggleCollapse={() =>
+            updatePreferences({
+              ...preferences,
+              sidebarCollapsed: !preferences.sidebarCollapsed,
+            })
+          }
+          systemHealthy={systemHealthy}
+          demoPrincipal={demoPrincipal}
+        >
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={activePage}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={PAGE_TRANSITION}
+              className="h-full"
+            >
+              {activePage === "overview" && <OverviewPage onNavigate={setActivePage} />}
+              {activePage === "assistant" && (
+                <AssistantPage
+                  preferences={preferences}
+                  chat={chat}
+                  voiceAutoPlayRef={voiceAutoPlayRef}
+                />
+              )}
+              {activePage === "knowledge" && <KnowledgeBasePage />}
+              {activePage === "employee" && <EmployeeServicesPage />}
+              {activePage === "tickets" && (
+                <SupportTicketsPage refreshToken={ticketRefreshToken} />
+              )}
+              {activePage === "insights" && <AgentInsightsPage />}
+              {activePage === "evaluations" && <EvaluationsPage />}
+              {activePage === "settings" && (
+                <SettingsPage preferences={preferences} onUpdate={updatePreferences} />
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </AppShell>
+      </ErrorBoundary>
+    </MotionConfig>
   );
 }

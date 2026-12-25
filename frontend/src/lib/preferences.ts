@@ -6,6 +6,8 @@ export interface AppPreferences {
   ttsAutoPlayVoice: boolean;
   ttsVoiceUri: string;
   ttsRate: number;
+  reducedMotion: boolean;
+  sidebarCollapsed: boolean;
 }
 
 const STORAGE_KEY = "helpdeskops_preferences_v1";
@@ -16,6 +18,8 @@ export const DEFAULT_PREFERENCES: AppPreferences = {
   ttsAutoPlayVoice: true,
   ttsVoiceUri: "",
   ttsRate: 1.0,
+  reducedMotion: false,
+  sidebarCollapsed: false,
 };
 
 export function loadPreferences(): AppPreferences {
@@ -33,6 +37,9 @@ export function loadPreferences(): AppPreferences {
         typeof parsed.ttsRate === "number" && parsed.ttsRate >= 0.75 && parsed.ttsRate <= 1.5
           ? parsed.ttsRate
           : 1.0,
+      reducedMotion: typeof parsed.reducedMotion === "boolean" ? parsed.reducedMotion : false,
+      sidebarCollapsed:
+        typeof parsed.sidebarCollapsed === "boolean" ? parsed.sidebarCollapsed : false,
     };
   } catch {
     return DEFAULT_PREFERENCES;
@@ -47,11 +54,16 @@ export function savePreferences(prefs: AppPreferences): void {
   }
 }
 
-export function applyTheme(theme: ThemeMode): void {
+export function applyThemeAndMotion(prefs: Pick<AppPreferences, "theme" | "reducedMotion">): void {
   const root = document.documentElement;
-  if (theme === "dark") {
+  if (prefs.theme === "dark") {
     root.classList.add("dark");
   } else {
     root.classList.remove("dark");
+  }
+  if (prefs.reducedMotion) {
+    root.classList.add("reduce-motion");
+  } else {
+    root.classList.remove("reduce-motion");
   }
 }

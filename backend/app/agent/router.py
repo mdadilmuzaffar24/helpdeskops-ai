@@ -19,9 +19,22 @@ _CREATE_TICKET_RE = re.compile(
     re.IGNORECASE,
 )
 
+_TICKET_LIST_MODIFIERS = (
+    r"(?:all|my|the|active|open|pending|recent|existing|current|unresolved|support|it|hr|helpdesk|"
+    r"in[\s-]progress)"
+)
+
 _TICKET_LIST_RE = re.compile(
-    r"\b(?:list|show|view|get|display|check)\s+(?:(?:all|my|open|recent|existing|support)\s+)+tickets\b|"
-    r"\bwhat\s+(?:are\s+)?(?:my|open)\s+(?:(?:open|recent|support)\s+)?tickets\b",
+    rf"\b(?:list|show|view|get|display|check|fetch|find|see)\s+(?:me\s+)?(?:{_TICKET_LIST_MODIFIERS}\s+)+"
+    r"(?:tickets?|support\s+requests?|service\s+requests?)\b|"
+    rf"\bwhat\s+(?:are\s+)?(?:{_TICKET_LIST_MODIFIERS}\s+)*(?:tickets?|support\s+requests?)\b|"
+    r"\bwhat\s+tickets?\s+(?:do\s+i\s+have|are)\s+(?:currently\s+|still\s+)?(?:open|active|pending|in[\s-]progress)\b|"
+    r"\bwhich\s+(?:of\s+my\s+)?(?:support\s+|it\s+|hr\s+)?tickets?\s+(?:are|is)\s+(?:currently\s+|still\s+)?(?:open|active|pending|in[\s-]progress)\b",
+    re.IGNORECASE,
+)
+
+_BARE_TICKET_RE = re.compile(
+    r"^(?:a\s+|an\s+|my\s+)?(?:it\s+|hr\s+|helpdesk\s+)?support\s+tickets?[.?!]*$",
     re.IGNORECASE,
 )
 
@@ -31,12 +44,28 @@ _TICKET_STATUS_RE = re.compile(
     re.IGNORECASE,
 )
 
+_LEAVE_TYPE_WORDS = (
+    r"(?:(?:annual|sick|floating(?:\s+holiday)?|vacation|pto|paid|personal|casual)\s+)?"
+)
+_LEAVE_NOUNS = r"(?:leaves?(?:\s+days?)?|vacation\s+days?|pto(?:\s+days?)?|time\s+off(?:\s+days?)?)"
+
 _LEAVE_BALANCE_RE = re.compile(
-    r"\b(?:how\s+many|what(?:'s|\s+is)|check|show|get|view)\s+(?:my\s+|the\s+)?"
-    r"(?:(?:remaining|left|available|used|allocated)\s+)?(?:annual\s+|sick\s+|floating\s+)?leave\s*(?:days|balance|balances)?\b|"
-    r"\b(?:leave\s+days?\s+(?:do\s+i\s+have|left|remaining))\b|"
-    r"\bmy\s+(?:annual\s+|sick\s+)?leave\s+balance\b|"
-    r"\b(?:E\d{3,6})\s+have\s+left\b",
+    rf"\b(?:how\s+(?:many|much)|what(?:'s|\s+is|\s+are)|tell\s+me\s+(?:how\s+(?:many|much)|my|what)|check|show|get|view)\s+"
+    rf"(?:me\s+)?(?:my\s+|the\s+)?(?:(?:remaining|left|available|used|allocated)\s+)?"
+    rf"{_LEAVE_TYPE_WORDS}{_LEAVE_NOUNS}(?:\s+(?:balance|balances|left|remaining|available|do\s+i\s+have))?\b|"
+    rf"\b{_LEAVE_TYPE_WORDS}{_LEAVE_NOUNS}\s+(?:do\s+i\s+have|left|remaining|balance|balances)\b|"
+    rf"\bmy\s+(?:(?:remaining|available|used|allocated)\s+)?{_LEAVE_TYPE_WORDS}{_LEAVE_NOUNS}(?:\s+balances?)?\b|"
+    r"\b(?:E\d{3,6})\s+have\s+(?:left|remaining)\b",
+    re.IGNORECASE,
+)
+
+_LEAVE_POLICY_EXCLUSION_RE = re.compile(
+    r"\b(?:entitled\s+to|entitlement|policy|accrue|accrual|carry[\s-]?forward|carryover|per\s+year|rules?|policy\s+says?)\b",
+    re.IGNORECASE,
+)
+
+_LEAVE_PERSONAL_SIGNAL_RE = re.compile(
+    r"\b(?:left|remaining|balance|balances|available|used|allocated|do\s+i\s+have|i\s+have)\b",
     re.IGNORECASE,
 )
 
@@ -208,27 +237,46 @@ def classify_and_route(
             },
         )
 
-    # 3. List authorized employee's own tickets
+    # 3. List authorized employee's own tickets (bounded list via MCP; optional display filter via intent)
     if _TICKET_LIST_RE.search(q):
+        lower_q = q.lower()
+        if re.search(r"\bactive\b", lower_q):
+            intent = "ticket_list_active"
+        elif re.search(r"\bin[\s-]progress\b", lower_q):
+            intent = "ticket_list_in_progress"
+        elif re.search(r"\bopen\b", lower_q):
+            intent = "ticket_list_open"
+        elif re.search(r"\bpending\b", lower_q):
+            intent = "ticket_list_pending"
+        else:
+            intent = "ticket_list"
         return RoutingDecision(
-            intent="ticket_list",
+            intent=intent,
             route="ticket_list",
             tool_name="list_my_tickets",
             tool_arguments={
                 "authorized_employee_id": authorized_employee_id,
-                "limit": 10,
+                "limit": 20,
             },
+        )
+
+    # 3b. Bare vague ticket phrase -> ask for clarification (never silently create a ticket)
+    if _BARE_TICKET_RE.match(q):
+        return RoutingDecision(
+            intent="ticket_ambiguous",
+            route="clarification",
+            clarification_prompt=(
+                "How can I help with a support ticket? You can ask me to list your active tickets, "
+                "check a specific ticket ID (e.g., TKT-9002), or describe an issue to create a new ticket."
+            ),
         )
 
     # 4. Personal leave balance vs general annual leave policy entitlement
     is_personal_balance = bool(_LEAVE_BALANCE_RE.search(q)) and not bool(
-        re.search(r"\bentitled\s+to\b|\bpolicy\b|\baccrue\b|\bcarry[\s-]?forward\b", q, re.IGNORECASE)
+        _LEAVE_POLICY_EXCLUSION_RE.search(q)
     )
     if is_personal_balance and (
-        "left" in q.lower()
-        or "remaining" in q.lower()
-        or "balance" in q.lower()
-        or "do i have" in q.lower()
+        bool(_LEAVE_PERSONAL_SIGNAL_RE.search(q))
         or authorized_employee_id.lower() in q.lower()
     ):
         args = {"authorized_employee_id": authorized_employee_id}

@@ -170,3 +170,54 @@ def test_live_agent_employee_and_ticket_endpoints(settings) -> None:
     stats = client.get("/api/v1/agent/stats")
     assert stats.status_code == 200
     assert stats.json()["total_runs"] >= 2
+
+
+def test_live_natural_language_voice_regressions() -> None:
+    """Verify both previously failing Whisper transcripts route to real PostgreSQL MCP tools."""
+    client = TestClient(create_app())
+
+    # 1. Previously failed: "List my active support ticket"
+    r_tkt = client.post(
+        "/api/v1/agent/chat",
+        json={"question": "List my active support ticket"},
+    )
+    assert r_tkt.status_code == 200
+    d_tkt = r_tkt.json()
+    assert d_tkt["selected_route"] == "ticket_list"
+    assert d_tkt["status"] == "success"
+    assert d_tkt["generation_mode"] == "deterministic_mcp"
+    assert d_tkt["tool_result_summary"]["tool_name"] == "list_my_tickets"
+    assert "active (open or in progress)" in d_tkt["answer"]
+    assert "bounded MCP limit: 20" in d_tkt["answer"]
+
+    # 2. Previously failed: "How many leaves do I have remaining?"
+    r_leave = client.post(
+        "/api/v1/agent/chat",
+        json={"question": "How many leaves do I have remaining?"},
+    )
+    assert r_leave.status_code == 200
+    d_leave = r_leave.json()
+    assert d_leave["selected_route"] == "leave_balance"
+    assert d_leave["status"] == "success"
+    assert d_leave["generation_mode"] == "deterministic_mcp"
+    assert d_leave["tool_result_summary"]["tool_name"] == "get_leave_balance"
+    assert "8" in d_leave["answer"]
+
+    # 3. General policy question stays on policy_rag (NOT MCP)
+    r_pol = client.post(
+        "/api/v1/agent/chat",
+        json={"question": "What is the annual leave policy?"},
+    )
+    assert r_pol.status_code == 200
+    assert r_pol.json()["selected_route"] in ("policy_rag", "unsupported_request")
+    assert r_pol.json()["tool_result_summary"] is None
+
+    # 4. Cross-employee ticket list MUST be refused with no MCP execution
+    r_cross = client.post(
+        "/api/v1/agent/chat",
+        json={"question": "List employee E101's support tickets."},
+    )
+    assert r_cross.status_code == 200
+    assert r_cross.json()["status"] == "authorization_refusal"
+    assert r_cross.json()["selected_route"] == "refusal"
+    assert r_cross.json()["tool_result_summary"] is None
