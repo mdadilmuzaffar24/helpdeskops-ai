@@ -193,8 +193,8 @@ Exposed by `backend/app/mcp/server.py` using the **official Python MCP SDK (`mcp
 ### Startup Steps
 
 ```powershell
-# 1. Clone repository (replace placeholder with actual public repository URL once published)
-git clone <YOUR_REPO_URL>
+# 1. Clone repository
+git clone https://github.com/mdadilmuzaffar24/helpdeskops-ai.git
 cd helpdeskops-ai
 
 # 2. Create local .env from safe template (never commit .env)
@@ -352,7 +352,7 @@ docker exec helpdeskops-backend python -m app.scripts.evaluate_agent --dataset /
 - Dependent on Groq API availability/limits (clean `extractive_fallback` activates on failures).
 - Bounded `list_my_tickets` limit (`20`) with no server-side status filter.
 - Single-turn agent context (no multi-turn LLM memory).
-- A PostgreSQL password previously shared outside the repo should be treated as exposed and rotated in `.env` + PostgreSQL before any external deployment.
+- Use strong, unique credentials for `POSTGRES_PASSWORD` and API keys in `.env`, and rotate credentials regularly or before any external deployment.
 
 ---
 
@@ -379,6 +379,4 @@ Planned improvements *(not currently implemented)*:
 - [Technical Architecture](docs/architecture.md)
 - [Design System & Motion Spec](docs/design_system.md)
 - [Release Verification Report](docs/release_verification_report.md)
-- [Loom Demonstration Guide](docs/demo_guide.md)
-- [Portfolio & Resume Description](docs/portfolio_description.md)
 - [Changelog](CHANGELOG.md)

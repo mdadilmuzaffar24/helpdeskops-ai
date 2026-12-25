@@ -8,10 +8,10 @@ Project version matches `APP_VERSION` (`0.1.0`) in `.env.example`, `backend/app/
 ## [0.1.0] — Release Candidate (Phases 1–6)
 
 ### Phase 6 — Release Engineering, Documentation & Demo Preparation
-- Completed full tracked-file and 5-commit Git history secret audit (zero active credentials found; synthetic redaction-test fixture documented; external DB password rotation recommended prior to external deployment).
+- Completed full tracked-file and 5-commit Git history secret audit (zero active credentials found; synthetic redaction-test fixture documented; use strong unique credentials and rotate them before any external deployment).
 - Rewrote [README.md](README.md) with architecture/workflow Mermaid diagrams, MCP tool catalog, knowledge engine summary, voice architecture, API endpoint reference, full 10-question Phase 3 captured evaluation table, honest verification categories, security limitations, and roadmap.
 - Updated [docs/architecture.md](docs/architecture.md) to reflect final frontend state ownership, `sessionStorage` privacy controls, Web Audio waveform, and deterministic routing updates.
-- Added [docs/demo_guide.md](docs/demo_guide.md) (4 min 30 s Loom script + fallback plan), [docs/portfolio_description.md](docs/portfolio_description.md), [docs/application_draft.md](docs/application_draft.md), and [docs/release_verification_report.md](docs/release_verification_report.md).
+- Added [docs/release_verification_report.md](docs/release_verification_report.md).
 - Added offline GitHub Actions CI workflow (`.github/workflows/ci.yml`) for frontend `npm ci`/build and offline backend unit tests *(not yet executed remotely)*.
 - Extended `.gitignore` to exclude accidental local audio recordings (`*.webm`, `*.wav`, `*.mp3`, `*.m4a`, `*.ogg`, `*.flac`) and database dump files (`*.dump`, `*.bak`).
 - Prepared `docs/screenshots/` placeholder directory without broken image links.

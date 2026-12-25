@@ -110,3 +110,10 @@ logs/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# ==============================================================================
+# Local Personal Preparation Documents (kept locally, excluded from Git)
+# ==============================================================================
+docs/demo_guide.md
+docs/portfolio_description.md
+docs/application_draft.md
