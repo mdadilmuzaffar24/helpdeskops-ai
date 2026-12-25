@@ -61,8 +61,12 @@ class Settings(BaseSettings):
     groq_temperature: float = Field(default=0.1, ge=0.0, le=1.0)
     groq_max_retries: int = Field(default=2, ge=0, le=5)
 
-    # Future phase placeholder (Phase 3)
+    # Phase 3 agent, MCP & database migration configuration
     mcp_server_name: str = Field(default="helpdeskops-mcp")
+    mcp_timeout_seconds: float = Field(default=15.0, gt=1.0, le=60.0)
+    demo_employee_id: str = Field(default="E102")
+    agent_max_query_length: int = Field(default=1000, ge=100, le=4000)
+    db_migrations_dir: str = Field(default="/app/database/migrations")
 
     @property
     def cors_origins_list(self) -> list[str]:

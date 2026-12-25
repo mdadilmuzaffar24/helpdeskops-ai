@@ -39,7 +39,7 @@ def create_app() -> FastAPI:
     application = FastAPI(
         title=settings.app_name,
         version=settings.app_version,
-        description="Intelligent Enterprise HR & IT Service Desk Platform — Phase 2 RAG & Policy Knowledge Engine API",
+        description="Intelligent Enterprise HR & IT Service Desk Platform — Phase 3 Agentic AI, MCP & Guardrails API",
         lifespan=lifespan,
     )
 
@@ -67,6 +67,10 @@ def create_app() -> FastAPI:
                 "knowledge_documents": "/api/v1/knowledge/documents",
                 "knowledge_search": "/api/v1/knowledge/search",
                 "knowledge_ask": "/api/v1/knowledge/ask",
+                "agent_chat": "/api/v1/agent/chat",
+                "agent_stats": "/api/v1/agent/stats",
+                "employee_me": "/api/v1/employee/me",
+                "tickets": "/api/v1/tickets",
                 "docs": "/docs",
             },
         }

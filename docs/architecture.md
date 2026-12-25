@@ -2,9 +2,10 @@
 
 ## Overview
 
-HelpDeskOps AI is an enterprise HR & IT service desk platform built in iterative phases:
-- **Phase 1 (Complete):** Container foundation, FastAPI backend, React/TypeScript/Tailwind frontend served via Nginx, PostgreSQL 16, Qdrant v1.13.6, internal network isolation, localhost-only bindings, and live health probes.
-- **Phase 2 (Active):** Modular, source-grounded Retrieval-Augmented Generation (RAG) & Policy Knowledge Engine backed by 20 fictional corporate HR/IT Markdown policies, FastEmbed local semantic embeddings, Qdrant vector storage, Groq LLM integration with explicit extractive fallback, and citation/claim validation.
+HelpDeskOps AI is a production-oriented demonstration of an enterprise HR & IT service desk platform using **fictional company policies and fictional employee data**:
+- **Phase 1 (Complete):** Docker Compose foundation, FastAPI backend, React/TypeScript/Tailwind frontend via Nginx, PostgreSQL 16, Qdrant v1.13.6, internal network isolation, localhost-only bindings, and live health probes.
+- **Phase 2 (Complete):** Source-grounded RAG & Policy Knowledge Engine (`20` fictional HR/IT policies, `96` chunks, `FastEmbed BAAI/bge-small-en-v1.5`, `384`-dim cosine search, Groq `openai/gpt-oss-120b`, extractive fallback, citation & factual-token validation).
+- **Phase 3 (Active):** Agentic AI orchestration via **LangGraph**, genuine **official Python MCP SDK** stdio server/client backed by PostgreSQL, deterministic input/output security guardrails, PII redaction, server-controlled demo principal (`E102`), ticket persistence with idempotency, and sanitized execution audit traces.
 
 ## Container & Network Topology
 
@@ -12,79 +13,75 @@ HelpDeskOps AI is an enterprise HR & IT service desk platform built in iterative
 flowchart LR
     Host["Host Machine (127.0.0.1 only)"]
     FE["frontend<br/>Nginx 1.27 Alpine<br/>127.0.0.1:3000 → :80"]
-    BE["backend<br/>FastAPI / Python 3.12-slim<br/>127.0.0.1:8000 → :8000"]
+    BE["backend<br/>FastAPI + LangGraph + FastEmbed<br/>127.0.0.1:8000 → :8000"]
+    MCP["MCP Subprocess (stdio)<br/>Official Python MCP SDK<br/>(no GROQ_API_KEY passed)"]
     PG["postgres<br/>PostgreSQL 16 Alpine<br/>internal :5432"]
     QD["qdrant<br/>Qdrant v1.13.6<br/>internal :6333"]
-    VOL_M["helpdeskops_fastembed_cache<br/>/app/.cache/fastembed"]
-    POL["data/policies (ro mount)<br/>/app/data/policies"]
-    GROQ["Groq Cloud API<br/>(outbound HTTPS)"]
+    GROQ["Groq Cloud API<br/>(openai/gpt-oss-120b)"]
 
     Host --> FE
     Host --> BE
     FE -->|"/health/ & /api/ proxy"| BE
-    BE -->|"psycopg (SELECT 1)"| PG
-    BE -->|"qdrant-client (HTTP /readyz, query_points)"| QD
-    BE --- VOL_M
-    POL --> BE
-    BE -.->|"Optional grounded generation"| GROQ
+    BE <-->|"stdio JSON-RPC (initialize, list_tools, call_tool)"| MCP
+    MCP -->|"parameterized SQL"| PG
+    BE -->|"audit_runs / migrations / readiness"| PG
+    BE -->|"qdrant-client (query_points)"| QD
+    BE -.->|"constrained policy Q&A"| GROQ
 ```
 
-## Phase 2 End-to-End RAG Workflow
+## Phase 3 LangGraph Conditional Routing Diagram
 
 ```mermaid
-flowchart LR
-    subgraph Ingestion["Offline CLI Ingestion (python -m app.scripts.ingest_policies)"]
-        P["data/policies/{hr,it}/*.md"] --> L["Document Loader<br/>(safe discovery, UTF-8)"]
-        L --> M["Metadata Parser<br/>(YAML frontmatter + SHA-256)"]
-        M --> C["Section-Aware Chunker<br/>(900 chars / 150 overlap, UUIDv5)"]
-        C --> D{"Unchanged in Qdrant?"}
-        D -- "Yes" --> SK["Skip (idempotent)"]
-        D -- "No" --> E1["FastEmbed<br/>BAAI/bge-small-en-v1.5 (384-dim)"]
-        E1 --> U["Upsert to Qdrant<br/>+ delete stale chunks"]
-    end
+flowchart TD
+    IN["POST /api/v1/agent/chat<br/>(Reusable AgentService — Voice STT ready in Phase 4)"]
+    NORM["1. normalize_input"]
+    IG["2. input_guardrails<br/>(injection, SQLi, secrets, authz, domain)"]
+    CLS["3. classify_intent<br/>(deterministic allowlist & arg extraction)"]
+    RAG["policy_rag<br/>(Phase 2 KnowledgeService → Qdrant)"]
+    MCP["mcp_tool_execution<br/>(stdio MCP ClientSession → PostgreSQL)"]
+    CLR["clarification"]
+    REF["refusal"]
+    UNS["unsupported_request"]
+    VAL["validate_evidence"]
+    GEN["generate_answer<br/>(deterministic for DB / RAG+Groq for policy)"]
+    OG["output_guardrails<br/>(pattern-based PII & secret redaction)"]
+    FIN["finalize_response<br/>(persist sanitized agent_runs + tool_executions)"]
 
-    subgraph Query["Online Knowledge Engine API (/api/v1/knowledge/*)"]
-        Q_IN["Employee Query"] --> N["Query Normalizer<br/>+ Injection Check"]
-        N --> E2["FastEmbed Query Vector<br/>(asyncio.to_thread)"]
-        E2 --> S["Qdrant Cosine Search<br/>+ filters + dedup + threshold (0.62)"]
-        S --> G{"Sufficient Evidence?"}
-        G -- "No" --> AB["Honest Abstention"]
-        G -- "Yes" --> LLM["Groq AsyncGroq<br/>(strict JSON, low temp)"]
-        LLM --> CV["Citation & Factual-Token Validator<br/>(source IDs + numbers/dates/IDs;<br/>not full semantic entailment)"]
-        CV -- "Validated" --> OUT["Citation-Validated Answer<br/>+ Excerpts + Scope Label"]
-        CV -- "Unavailable / Failed" --> EX["Labelled Extractive Answer<br/>(topic-overlap guarded)"]
-        EX --> OUT
-    end
+    IN --> NORM --> IG
+    IG -->|"allowed"| CLS
+    IG -->|"blocked"| REF --> OG
+    CLS -->|"policy_rag"| RAG --> VAL
+    CLS -->|"employee_profile / leave_balance /<br/>ticket_creation / ticket_status / ticket_list"| MCP --> VAL
+    CLS -->|"clarification"| CLR --> OG
+    CLS -->|"unsupported_request"| UNS --> OG
+    VAL --> GEN --> OG --> FIN
 ```
 
-## Boundaries & Security Controls
+## PostgreSQL Domain & Audit Schema
 
-| Layer | Control |
-| --- | --- |
-| Host binding | Published ports bind strictly to `127.0.0.1` (never `0.0.0.0`). |
-| Database isolation | PostgreSQL and Qdrant have no published host ports and communicate only over `helpdeskops_internal`. |
-| Container privilege | Backend runs as non-root `appuser` with writable FastEmbed cache volume and read-only policy mount. |
-| No public upload/index API | Policy ingestion is restricted to the local CLI (`python -m app.scripts.ingest_policies`). |
-| Collection safety | Existing Qdrant collections are validated for vector dimension (384) and distance (`Cosine`); mismatches raise `CollectionConfigMismatchError` instead of wiping data. |
-| Prompt-injection defenses | User queries and retrieved policy chunks are wrapped in XML delimiters as untrusted data; instruction-override queries bypass the LLM and poisoned chunks are filtered out. |
-| Grounding verification | `citation_validator.py` performs **citation-ID and extracted factual-token validation** (numbers, dates, currency, percentages, policy IDs) against cited excerpts. This is **not** full semantic entailment and does not guarantee hallucination-free prose; unvalidated responses fall back to labelled extractive quotes. |
-| Secrets management | `.env` is excluded from Git and Docker builds; API keys and DSNs are never logged or sent to the LLM. |
+Applied via versioned, idempotent SQL migrations (`database/migrations/002_domain_schema.sql`, `003_seed_demo_data.sql`) tracked in `schema_migrations`:
 
-## Chunking & Similarity Notes
+| Table | Purpose | Key Constraints |
+| --- | --- | --- |
+| `schema_migrations` | Versioned migration tracking + SHA-256 checksum | PK `version` |
+| `employees` | Non-sensitive org fields (`E101`–`E105`) | PK `employee_id` (`^E[0-9]{3,6}$`) |
+| `leave_balances` | Allocated, used, remaining leave days (`E102` annual = `8.00`) | PK `(employee_id, leave_type)`, `CHECK (remaining = allocated - used)` |
+| `support_tickets` | Persisted HR/IT tickets (`TKT-1001+` sequence) | FK `employee_id`, unique `(employee_id, idempotency_key)` |
+| `agent_runs` | Sanitized run metadata (no raw sensitive query text) | PK `run_id`, FK `authorized_employee_id` |
+| `tool_executions` | Sanitized MCP tool call timing & outcome | PK `tool_call_id`, FK `run_id` |
 
-- **Chunk size unit:** Unicode **characters** (`RAG_CHUNK_SIZE=900`, `RAG_CHUNK_OVERLAP=150`), keeping short policy sections whole while fitting well inside the 512-token window of `BAAI/bge-small-en-v1.5`.
-- **Contextual embeddings:** Embedded text prepends `Department | Policy (ID) | Section` so paraphrased questions retrieve the right section cleanly.
-- **Similarity score caveat:** Qdrant scores returned by `/search` and `/ask` are raw **cosine similarity** values, *not* calibrated probabilities or confidence percentages.
-- **Default threshold (`0.62`):** Calibrated against the 20-policy corpus (`0.81–0.88` direct queries, `0.68–0.76` paraphrased queries). In non-LLM extractive fallback mode, an additional topic-overlap guard abstains on borderline out-of-scope matches (`0.70–0.71` cosine baseline).
+## Security & Authorization Boundaries (Honest Scope)
 
-## Health Check Semantics
-
-- **`GET /health/live`**: Returns `200 OK` if the ASGI process responds.
-- **`GET /health/ready`**: Concurrently verifies PostgreSQL (`SELECT 1`) and Qdrant (`GET /readyz`). Returns `200 OK` when both pass, `503 Service Unavailable` otherwise.
-- **`GET /api/v1/knowledge/stats`**: Live knowledge base availability and collection counts directly from Qdrant.
+| Control | Implementation | Limitation |
+| --- | --- | --- |
+| Demo principal | Server-controlled `DEMO_EMPLOYEE_ID=E102`; untrusted prompt/body IDs refused. | **Not** enterprise SSO, identity-provider auth, or production RBAC. |
+| Dual-boundary authz | Enforced in both `input_guardrails.py` and every MCP tool inside `app/mcp/server.py`. | Uses single app DB role (`helpdeskops_app`); dedicated split DB role recommended for production. |
+| MCP isolation | Local stdio subprocess; minimal env with **only** PostgreSQL vars (no `GROQ_API_KEY`, no `QDRANT_API_KEY`); no public port. | Same OS user inside backend container. |
+| Input guardrails | Deterministic checks for prompt injection, secret extraction, SQLi, admin impersonation, unauthorized tools, cross-employee access, HR/IT domain scope. | Pattern-based; cannot catch every novel adversarial phrasing. |
+| Output guardrails & PII | Regex redaction for emails, phones, SSN-like IDs, payment cards, IBAN/bank accounts, API keys, secrets, and optional peer employee IDs. Applied to answers, excerpts, ticket descriptions before DB insert, tool summaries, and Phase 2 `/knowledge/*` endpoints. | Pattern-based defense-in-depth; not exhaustive global DLP. |
+| RAG grounding | `citation_and_token_validation` checks source IDs and extracted numeric/date/currency/policy-ID tokens against cited excerpts. | Not full semantic entailment; does not guarantee hallucination-free prose. |
 
 ## Deferred to Later Phases
 
-- **Phase 3:** LangGraph agentic orchestration, official Python MCP SDK servers, employee/ticket PostgreSQL domain tables, authentication/RBAC, comprehensive guardrails.
-- **Phase 4:** Groq Whisper STT (`whisper-large-v3-turbo`) voice interface and full interactive frontend workspace.
-- **Phase 5:** End-to-end automated testing, CI/CD, security auditing, and production deployment hardening.
+- **Phase 4:** Groq Whisper STT (`whisper-large-v3-turbo`) voice interface reusing `AgentService`, plus full interactive service desk frontend workspace with live trace visualization.
+- **Phase 5:** End-to-end automated testing, CI/CD, split DB roles, real auth/RBAC, and deployment hardening.

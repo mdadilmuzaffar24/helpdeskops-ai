@@ -78,8 +78,13 @@ services:
       GROQ_TEMPERATURE: ${GROQ_TEMPERATURE:-0.1}
       GROQ_MAX_RETRIES: ${GROQ_MAX_RETRIES:-2}
       MCP_SERVER_NAME: ${MCP_SERVER_NAME:-helpdeskops-mcp}
+      MCP_TIMEOUT_SECONDS: ${MCP_TIMEOUT_SECONDS:-15.0}
+      DEMO_EMPLOYEE_ID: ${DEMO_EMPLOYEE_ID:-E102}
+      AGENT_MAX_QUERY_LENGTH: ${AGENT_MAX_QUERY_LENGTH:-1000}
+      DB_MIGRATIONS_DIR: ${DB_MIGRATIONS_DIR:-/app/database/migrations}
     volumes:
       - ./data/policies:/app/data/policies:ro
+      - ./database/migrations:/app/database/migrations:ro
       - fastembed_cache:/app/.cache/fastembed
     ports:
       - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
