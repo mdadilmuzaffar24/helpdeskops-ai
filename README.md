@@ -16,6 +16,14 @@ An intelligent, voice-enabled HR and IT service desk platform combining **LangGr
 
 ---
 
+## Project Demonstration
+
+**[Watch Project Demonstration](https://www.loom.com/share/5178f8e65ac4403aa67f3c4c0aa50c93)**
+
+A recorded walkthrough demonstrating HelpDeskOps AI running end-to-end on synthetic data, covering **LangGraph orchestration**, **grounded RAG policy answers with citations**, **employee-scoped PostgreSQL MCP operations**, **live voice AI with shared guardrails and spoken playback**, **security refusals**, **support ticket creation**, and **agent observability**.
+
+---
+
 ## Application Preview
 
 All screenshots below are genuine captures from the running local application using **synthetic demonstration data only** (`E102`).
